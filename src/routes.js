@@ -10,6 +10,7 @@ export const routes = {
   // Company routes
   SEARCH: '/search',
   SEARCH_RESULTS: '/search/results',
+  SEARCH_PROFILE: '/search/profile',
   TALENT_DETAIL: '/talent/:id',
   
   // Student routes

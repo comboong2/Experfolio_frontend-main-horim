@@ -1,103 +1,86 @@
-// --- [수정] 1. useState와 useMemo를 React에서 임포트합니다. ---
-import React, { useState, useMemo } from 'react';
+// --- [수정] 1. useEffect, useState, useMemo 임포트 ---
+import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-// import api from '../../services/api';
-// import { useApi } from '../../hooks/useApi';
+// --- [추가] 2. api 서비스 임포트 ---
+import api from '../../services/api';
 
-// --- [수정] 2. SearchResultHeader를 organisms에서 임포트합니다. ---
 import { SearchResultCard, SearchResultHeader } from '../../components/organisms';
 import '../../styles/pages/SearchResultsPage.css';
 
-// ... (MOCK_SEARCH_RESULT 데이터는 동일) ...
-const MOCK_SEARCH_RESULT = {
-  data: {
-    totalResults: 8,
-    searchTime: "0.42s",
-    candidates: [
-      { 
-        userId: 1, 
-        name: "김철수",
-        school: "한국대학교",
-        department: "소프트웨어학과",
-        grade: "4.3/4.5",
-        awards: "3회",
-        matchScore: 0.92, 
-        keywords: ['React', '리더십', 'AWS'], 
-        matchReason: 'React, TypeScript, AWS 키워드와 일치하며 3회 이상의 수상 경력 및 리더 경험을 보유하고 있습니다.' 
-      },
-      { 
-        userId: 2, 
-        name: "이영희",
-        school: "대한대학교",
-        department: "컴퓨터공학과",
-        grade: "4.1/4.5",
-        awards: "1회",
-        matchScore: 0.85, 
-        keywords: ['React', 'TypeScript'], 
-        matchReason: 'React, TypeScript 키워드와 일치합니다.' 
-      },
-      { 
-        userId: 3, 
-        name: "박지성",
-        school: "민국대학교",
-        department: "정보통신공학과",
-        grade: "3.9/4.5",
-        awards: "0회",
-        matchScore: 0.78, 
-        keywords: ['AWS', 'Java'], 
-        matchReason: 'AWS 키워드와 일치합니다.' 
-      },
-      { userId: 4, name: "김태희", school: "OO대학교", department: "컴퓨터공학과", grade: "4.0/4.5", awards: "2회", matchScore: 0.75, keywords: ['React'], matchReason: 'React 키워드 일치' },
-      { userId: 5, name: "송혜교", school: "OO대학교", department: "컴퓨터공학과", grade: "3.8/4.5", awards: "5회", matchScore: 0.72, keywords: ['리더십'], matchReason: '리더십 경험 보유' },
-      { userId: 6, name: "전지현", school: "OO대학교", department: "컴퓨터공학과", grade: "3.7/4.5", awards: "1회", matchScore: 0.68, keywords: ['학점 3.5'], matchReason: '학점 3.5 이상' },
-      { userId: 7, name: "손예진", school: "OO대학교", department: "컴퓨터공학과", grade: "4.2/4.5", awards: "3회", matchScore: 0.65, keywords: ['수상 3회'], matchReason: '수상 경력 3회' },
-      { userId: 8, name: "현빈", school: "OO대학교", department: "컴퓨터공학과", grade: "3.5/4.5", awards: "0회", matchScore: 0.60, keywords: ['Java'], matchReason: 'Java 키워드 일치' },
-    ]
-  }
-};
-
-// ... (parseGrade, parseAwards 헬퍼 함수는 동일) ...
-const parseGrade = (gradeStr) => parseFloat(gradeStr.split('/')[0]) || 0;
-const parseAwards = (awardsStr) => parseInt(awardsStr.replace('회', '')) || 0;
+// --- [삭제] 3. 헬퍼 함수 (parseGrade, parseAwards)를 제거합니다. ---
+// const parseGrade = (gradeStr) => parseFloat(gradeStr?.split('/')[0]) || 0;
+// const parseAwards = (awardsStr) => parseInt(awardsStr?.replace('회', '')) || 0;
 
 
 const SearchResultsPage = () => {
   const [searchParams] = useSearchParams();
-  const query = searchParams.get('q') || "수상 경력 3회 이상..."; 
+  const query = searchParams.get('q'); 
 
-  // (API 호출 로직은 주석 처리된 상태)
+  // API 호출을 위한 상태
+  const [searchResult, setSearchResult] = useState(null); 
+  const [loading, setLoading] = useState(true); 
+  const [error, setError] = useState(null); 
   
-  // 4. 정렬 상태 관리
+  // 정렬 상태 관리 (기본값: 정확도 높은 순)
   const [sortConfig, setSortConfig] = useState({ 
     key: 'matchScore', 
-    direction: 'ascending' 
+    direction: 'descending'
   });
   
-  const searchResult = MOCK_SEARCH_RESULT;
-  const loading = false;
-  const error = null;
+  // API 호출 로직 (useEffect)
+  useEffect(() => {
+    if (!query) {
+      setLoading(false);
+      setError('검색어가 없습니다.');
+      return;
+    }
 
-  // 5. 정렬 로직
-  const sortedCandidates = useMemo(() => {
-    // ... (정렬 로직은 제공해주신 코드가 정확합니다) ...
-    if (!searchResult) return [];
-    const sortableCandidates = searchResult.data.candidates.map(c => ({
-      ...c,
-      sortableGrade: parseGrade(c.grade),
-      sortableAwards: parseAwards(c.awards)
-    }));
-    sortableCandidates.sort((a, b) => {
-      let aValue, bValue;
-      if (sortConfig.key === 'grade') {
-        aValue = a.sortableGrade;
-        bValue = b.sortableGrade;
-      } else if (sortConfig.key === 'awards') {
-        aValue = a.sortableAwards;
-        bValue = b.sortableAwards;
-      } else { 
-        aValue = a.matchScore;
-        bValue = b.matchScore;
+    const fetchResults = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const response = await api.post('/v1/search', { query });
+        setSearchResult(response.data); 
+        
+      } catch (err) {
+        setError(err.message || '검색 중 오류가 발생했습니다.');
+      } finally {
+        setLoading(false);
       }
+    };
+
+    fetchResults();
+  }, [query]); 
+  
+  // --- [수정] 4. 정렬 로직 (useMemo) ---
+  const sortedCandidates = useMemo(() => {
+    if (!searchResult?.candidates) return [];
+    
+    // 헬퍼 함수가 필요 없으므로 바로 sort (원본 배열 수정을 피하기 위해 [...])
+    const sortableCandidates = [...searchResult.candidates]; 
+    
+    sortableCandidates.sort((a, b) => {
+      // API 응답에 userInfo가 없을 경우를 대비 (안전한 접근)
+      const aInfo = a.userInfo || {};
+      const bInfo = b.userInfo || {};
+
+      let aValue, bValue;
+
+      if (sortConfig.key === 'grade') {
+        // 'grade' (성적) 키는 이제 'gpa'를 사용합니다.
+        aValue = aInfo.gpa || 0;
+        bValue = bInfo.gpa || 0;
+      } else if (sortConfig.key === 'awards') {
+        // 'awards' (수상이력) 키는 이제 'awardsCount'를 사용합니다.
+        aValue = aInfo.awardsCount || 0;
+        bValue = bInfo.awardsCount || 0;
+      } else { 
+        // 기본값: 'matchScore'
+        aValue = a.matchScore || 0;
+        bValue = b.matchScore || 0;
+      }
+
+      // (정렬 알고리즘은 동일)
       if (aValue < bValue) {
         return sortConfig.direction === 'ascending' ? -1 : 1;
       }
@@ -108,10 +91,10 @@ const SearchResultsPage = () => {
     });
     return sortableCandidates;
   }, [searchResult, sortConfig]); 
+  // --- [수정 끝] ---
 
-  // 6. 정렬 핸들러
+  // 정렬 핸들러
   const handleSort = (key) => {
-    // ... (정렬 핸들러 로직은 제공해주신 코드가 정확합니다) ...
     setSortConfig(currentConfig => {
       const direction = currentConfig.key === key && currentConfig.direction === 'ascending'
         ? 'descending'
@@ -125,14 +108,15 @@ const SearchResultsPage = () => {
       <h1>검색 결과</h1>
       
       {loading && <p>AI 인재를 검색 중입니다...</p>}
+      {error && <p style={{ color: 'var(--color-error)' }}>{error}</p>}
       
-
-      {searchResult && (
+      {searchResult && !loading && (
         <>
           <div className="search-summary">
             <p>
               <span className="query-highlight">"{query}"</span>에 대한 
-              총 {searchResult.data.totalResults}명의 인재를 찾았습니다. 
+              총 {searchResult.totalResults}명의 인재를 찾았습니다.
+              (검색 시간: {searchResult.searchTime})
             </p>
           </div>
 
@@ -141,7 +125,6 @@ const SearchResultsPage = () => {
             onSort={handleSort} 
           />
 
-          {/* --- [수정] 이 부분을 통째로 덮어쓰세요 --- */}
           <div className="search-results-list">
             {sortedCandidates.map((candidate) => (
               <SearchResultCard 
@@ -150,8 +133,10 @@ const SearchResultsPage = () => {
               />
             ))}
           </div>
-          {/* --- [수정 끝] --- */}
-
+          
+          {sortedCandidates.length === 0 && (
+            <p>"{query}"에 대한 검색 결과가 없습니다.</p>
+          )}
         </>
       )}
     </div>

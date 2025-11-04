@@ -10,7 +10,7 @@ import StyleGuide from './pages/dev/StyleGuide';
 // 페이지 컴포넌트 임포트
 import { HomePage, NotFoundPage } from './pages/common';
 import { LoginPage, SignupPage } from './pages/auth';
-import { SearchPage, SearchResultsPage } from './pages/company';
+import { SearchPage, SearchResultsPage, SearchProfilePage } from './pages/company';
 import { PortfolioPage, PortfolioEditPage } from './pages/student';
 
 
@@ -45,6 +45,14 @@ function AppRoutes() {
         <ProtectedRoute requiredRole="COMPANY" currentUser={currentUser}>
           <AuthenticatedLayout userRole="COMPANY">
             <SearchResultsPage />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      } />
+
+       <Route path={routes.SEARCH_RESULTS} element={
+        <ProtectedRoute requiredRole="COMPANY" currentUser={currentUser}>
+          <AuthenticatedLayout userRole="COMPANY">
+            <SearchProfilePage />
           </AuthenticatedLayout>
         </ProtectedRoute>
       } />

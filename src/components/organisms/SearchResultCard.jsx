@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-// --- [추가] 1. useNavigate, routes, Button을 임포트합니다. ---
 import { useNavigate } from 'react-router-dom';
 import { routes } from '../../routes';
 import { KeywordTag, Button } from '../atoms';
@@ -13,65 +12,76 @@ const formatPercent = (decimal) => {
  */
 const SearchResultCard = ({ candidate }) => {
   const [isOpen, setIsOpen] = useState(false);
-  // --- [추가] 2. 페이지 이동을 위한 navigate 훅 ---
   const navigate = useNavigate();
 
+  // --- [수정] 1. API 응답 구조에 맞게 비구조화 할당을 수정합니다. ---
   const {
-    userId, // userId가 필요합니다.
-    name = "김OO", 
-    school = "OO대학교", 
-    department = "컴퓨터공학과", 
-    grade = "4.1/4.5", 
-    awards = "3회", 
+    userId,
     matchScore,
     keywords,
-    matchReason
+    matchReason,
+    userInfo // userInfo 객체를 통째로 가져옵니다.
   } = candidate;
 
+  // --- [수정] 2. userInfo 내부의 값들을 추출합니다. (기본값 처리 포함) ---
+  const {
+    name = "(이름 없음)",
+    schoolName = "(학교 정보 없음)",
+    gpa = 0.0,
+    major = "(학과 정보 없음)",
+    awardsCount = 0
+  } = userInfo || {}; // userInfo가 null이나 undefined일 경우 대비
+  // ---
+
+  // matchScore는 API에서 0.9와 같은 값으로 오므로 formatPercent를 사용합니다.
   const accuracy = formatPercent(matchScore);
 
-  // --- [추가] 3. 프로필 조회 버튼 클릭 핸들러 ---
+  // --- [추가] 3. gpa와 awardsCount 표시 형식 포맷팅 ---
+  // gpa는 소수점 둘째 자리까지 (예: 4.0 -> 4.00)
+  const displayGrade = typeof gpa === 'number' ? gpa.toFixed(2) : '-';
+  // awardsCount는 "N회" (예: 3 -> 3회)
+  const displayAwards = typeof awardsCount === 'number' ? `${awardsCount}회` : '-';
+  // ---
+
   const handleProfileView = (e) => {
-    // [중요] 이벤트가 부모 <div>로 전파(버블링)되는 것을 막습니다.
-    // 이것이 없으면 버튼 클릭 시 토글도 같이 실행됩니다.
     e.stopPropagation();
-    
-    // routes.js의 TALENT_DETAIL 경로로 이동
     navigate(routes.TALENT_DETAIL.replace(':id', userId));
   };
 
 
   return (
     <div className={`search-card ${isOpen ? 'open' : ''}`}>
-      {/* --- [수정] 4. <button> -> <div>로 변경, onClick 추가 --- */}
       <div 
         className="search-card-summary"
-        onClick={() => setIsOpen(!isOpen)} // 이제 이 div 전체가 토글 버튼입니다.
-        role="button" // 접근성을 위해 role 추가
+        onClick={() => setIsOpen(!isOpen)}
+        role="button"
         aria-expanded={isOpen}
-        tabIndex={0} // 키보드 포커스가 가능하도록
+        tabIndex={0}
       >
         <img src="/icons/person-placeholder.svg" alt="" className="summary-icon" />
+        
+        {/* --- [수정] 4. 포맷팅된 변수를 사용합니다. --- */}
         <span className="summary-item name">{name}</span>
-        <span className="summary-item school">{school}</span>
-        <span className="summary-item dept">{department}</span>
-        <span className="summary-item grade">{grade}</span>
-        <span className="summary-item awards">{awards}</span>
+        <span className="summary-item school">{schoolName}</span>
+        <span className="summary-item dept">{major}</span>
+        <span className="summary-item grade">{displayGrade}</span>
+        <span className="summary-item awards">{displayAwards}</span>
+        {/* --- */}
+        
         <span className="summary-item accuracy">{accuracy}</span>
         
-        {/* --- [수정] 5. 화살표 <img>를 Button 컴포넌트로 교체 --- */}
         <div className="summary-button-wrapper">
           <Button 
             variant="black" 
             onClick={handleProfileView}
-            className="summary-profile-button" // (CSS에서 크기 조절용)
+            className="summary-profile-button"
           >
             프로필 조회
           </Button>
         </div>
       </div>
 
-      {/* 4. 상세 정보 섹션 (이전 상태로 원상복구) */}
+      {/* 4. 상세 정보 섹션 */}
       {isOpen && (
         <div className="search-card-details">
           
@@ -100,8 +110,6 @@ const SearchResultCard = ({ candidate }) => {
               {matchReason}
             </p>
           </div>
-          
-          {/* --- [삭제] 6. 상세 정보 하단의 버튼은 삭제합니다. --- */}
           
         </div>
       )}
